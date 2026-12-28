@@ -1,0 +1,42 @@
+name: KER - Preview
+on:
+  push:
+    branches:
+      - landing-evolutions
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: ker-preview-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'Anne-KER/ker' && github.ref == 'refs/heads/landing-evolutions'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout preview branch
+        uses: actions/checkout@v6
+      - name: Rebuild static site
+        run: python3 tools/build.py
+      - name: Prevent search indexing of preview
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for p in Path("public").glob("*.html"):
+              html = p.read_text(encoding="utf-8")
+              html = html.replace("</head>", '<meta name="robots" content="noindex, nofollow">\n</head>', 1)
+              p.write_text(html, encoding="utf-8")
+          PY
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload static site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+      - name: Deploy preview
+        id: deployment
+        uses: actions/deploy-pages@v4
